@@ -454,6 +454,7 @@ footer{font-family:var(--f-body);letter-spacing:.04em;border-top:1px solid var(-
         <div class="seg" id="bShape">
           <button class="chip" data-v="tones">コードトーン</button>
           <button class="chip" data-v="scale">コードのスケール</button>
+          <button class="chip" data-v="minor">マイナー変換</button>
           <button class="chip" data-v="penta">キーのペンタ</button>
           <button class="chip" data-v="blues">キーのブルース</button>
         </div></div>
@@ -973,12 +974,17 @@ function comp(c,t,dur){const v=Q[c.q].v;let base=48+c.pc;while(base+v[0]<51)base
     g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.09,t+.006);g.gain.exponentialRampToValueAtTime(.025,t+dur);g.gain.exponentialRampToValueAtTime(.0001,t+dur+.15);
     o.connect(g).connect(f);o.start(t);o.stop(t+dur+.2)}}
 // お手本のトロンボーン（生音: GeneralUser GS）
-function hornReal(m,t,dur,dest){const k=nearKey(TBN_KEYS,m),d=Math.max(.08,dur-.03),s=ctx.createBufferSource(),g=ctx.createGain();
-  s.buffer=SMP.tbn[k];s.playbackRate.value=Math.pow(2,(m-k)/12);
+// orn：'scoop'（下からすくう）・'fall'（終わりを落とす）・'doit'（終わりをすくい上げる）
+function bendTo(prm,base,t,d,orn,ratio){if(!orn)return;const r=x=>base*ratio(x);
+  if(orn==='scoop'){prm.setValueAtTime(r(-3),t);prm.exponentialRampToValueAtTime(base,t+Math.min(.14,d*.5))}
+  else{const a=t+Math.max(.05,d*.45);prm.setValueAtTime(base,a);prm.exponentialRampToValueAtTime(r(orn==='fall'?-7:7),t+d+.06)}}
+function hornReal(m,t,dur,dest,orn){const k=nearKey(TBN_KEYS,m),d=Math.max(.08,dur-.03),s=ctx.createBufferSource(),g=ctx.createGain();
+  s.buffer=SMP.tbn[k];s.playbackRate.value=Math.pow(2,(m-k)/12);bendTo(s.playbackRate,Math.pow(2,(m-k)/12),t,d,orn,x=>Math.pow(2,x/12));
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.55,t+.012);g.gain.setValueAtTime(.55,t+d);g.gain.exponentialRampToValueAtTime(.0001,t+d+.07);
   s.connect(g).connect(dest||ctx.destination);s.start(t);s.stop(t+d+.1)}
-function horn(m,t,dur,dest){if(useReal()&&SMP.tbn[TBN_KEYS[0]])return hornReal(m,t,dur,dest);const o=ctx.createOscillator(),o2=ctx.createOscillator(),f=ctx.createBiquadFilter(),g=ctx.createGain(),g2=ctx.createGain();
+function horn(m,t,dur,dest,orn){if(useReal()&&SMP.tbn[TBN_KEYS[0]])return hornReal(m,t,dur,dest,orn);const o=ctx.createOscillator(),o2=ctx.createOscillator(),f=ctx.createBiquadFilter(),g=ctx.createGain(),g2=ctx.createGain();
   o.type='sawtooth';o.frequency.value=hz(m);o2.type='square';o2.frequency.value=hz(m)*1.003;g2.gain.value=.25;
+  if(orn){const d0=Math.max(.08,dur-.03);bendTo(o.frequency,hz(m),t,d0,orn,x=>Math.pow(2,x/12));bendTo(o2.frequency,hz(m)*1.003,t,d0,orn,x=>Math.pow(2,x/12))}
   f.type='lowpass';f.Q.value=2;f.frequency.setValueAtTime(400,t);f.frequency.linearRampToValueAtTime(1700,t+.06);f.frequency.linearRampToValueAtTime(1100,t+Math.max(.1,dur));
   const d=Math.max(.08,dur-.03);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.28,t+.025);g.gain.setValueAtTime(.22,t+d*.7);g.gain.exponentialRampToValueAtTime(.0001,t+d+.06);
   o.connect(f);o2.connect(g2).connect(f);f.connect(g).connect(dest||ctx.destination);o.start(t);o2.start(t);o.stop(t+d+.1);o2.stop(t+d+.1)}
@@ -1373,7 +1379,39 @@ const PHRASES=[
   ns:[[null,0,3],['D4',1,1],['F4',1,2],['D4',1,2],[null,0,3],['C4',3,1],['B♭3',1,2],['G3',4,2]],tip:'問いかけと答え。休符を入れるだけでアドリブらしくなります。'},
  {n:'奥の部屋でガイドトーン',src:'ギター：別のボックスで同じ進行を弾く',cd:'Dm7 | G7 | CM7',room:'C',prog:'251',key:0,ci:0,
   ns:[['F3',6,1],['A3',6,1],['C4',6,4],[null,0,2],['B3',4,1],['D4',4,1],['F4',6,4],[null,0,2],['E4',7,8]],tip:'部屋Cだけで吹きます。C→B、F→Eの半音の動きがガイドトーン。部屋Aなら C4(3)→B3(4)、F4(1)→E4(2)。'},
+ // ---- ここから追加（ドライブの資料「アドリブ理論とマイナーコンバージョン」「トロンボーン奏法まとめ」より）----
+ {g:'minor',n:'ii–Vを1つのマイナーで',src:'マイナー変換：m7はそのまま、7は完全5度上のマイナー、M7は平行マイナー',cd:'Cm7 | F7 | B♭M7 → Cm | Cm | Gm',room:'A',shape:'minor',prog:'251',key:10,ci:0,
+  ns:[['C4',3,2],['E♭4',3,1],['D4',1,1],['C4',3,2],['B♭3',1,2],[null,0,1],['G3',4,1],['B♭3',1,1],['C4',3,1],['E♭4',3,2],['D4',1,1],['C4',3,1],['D4',1,3],['F4',1,1],['D4',1,1],['B♭3',1,1],['G3',4,2]],
+  tip:'Cm7とF7の2小節は「Cマイナー」だけで吹き通します（F7のCマイナー＝F7のii）。B♭M7は平行マイナーの「Gマイナー」に。最後のGはB♭から見て6度で、ふわっと終わります。'},
+ {g:'minor',n:'M7は平行マイナーで',src:'マイナー変換：M7 → 短3度下のマイナー',cd:'B♭M7 → Gm',room:'A',shape:'minor',prog:'251',key:10,ci:2,
+  ns:[[null,0,1],['G3',4,1],['B♭3',1,1],['D4',1,1],['F4',1,2],['D4',1,2],['F4',1,1],['D4',1,1],['C4',3,1],['B♭3',1,1],['G3',4,4]],
+  tip:'Gm7の4音（G・B♭・D・F）は、B♭M7から見ると6・R・3・5。B♭のアルペジオの代わりにGm7を吹くだけで、B♭6の明るい響きになります。'},
+ {g:'minor',n:'マイナーii–Vは短3度・半音上へ',src:'マイナー変換：m7♭5 → 短3度上、7♭9（オルタード）→ 半音上のマイナー',cd:'Am7♭5 | D7♭9 | Gm6 → Cm | E♭m | Gm',room:'B',shape:'minor',prog:'251m',key:7,ci:0,
+  ns:[['E♭4',3,2],['C4',3,1],['B♭3',5,1],['G3',4,2],[null,0,2],['G♭3',5,1],['B♭3',5,1],['E♭4',3,2],['D4',4,1],['B♭3',5,1],['G♭3',5,2],['G3',4,8]],
+  tip:'Am7♭5は「Cマイナー」、D7♭9は「E♭マイナー（メロディックマイナー：D♭ではなくDを使う）」。2小節目の最後のG♭（＝F♯）が半音上のGへ解決します。部屋Bで、スライドは3〜5だけ。'},
+ {g:'make',n:'半音下から寄せる（アプローチ）',src:'アドリブ基礎：アプローチノート',cd:'Cm7 | F7 | B♭M7',room:'A',prog:'251',key:10,ci:0,
+  ns:[['E♭4',3,3],['C4',3,1],['B♭3',1,2],[null,0,1],['A♭3',3,1],['A3',2,3],['C4',3,1],['E♭4',3,2],[null,0,1],['D♭4',2,1],['D4',1,6],[null,0,2]],
+  tip:'小節の最後の裏拍で、次のコードの3度の半音下を吹き、1拍目でその3度に入ります（A♭→A、D♭→D）。スライドは3→2、2→1と1つ内側へ動くだけ。'},
+ {g:'make',n:'同じ形をコードに合わせて動かす（モチーフ）',src:'アドリブ基礎：モチーフ展開（移調）',cd:'Cm7 | F7 | B♭M7',room:'A',prog:'251',key:10,ci:0,
+  ns:[[null,0,1],['C4',3,1],['E♭4',3,1],['D4',1,3],[null,0,2],[null,0,1],['F3',1,1],['A3',2,1],['G3',4,3],[null,0,2],[null,0,1],['B♭3',1,1],['D4',1,1],['C4',3,1],['B♭3',1,4]],
+  tip:'リズムと形（ルート→3度→2度）はそのまま、コードのルートに合わせて動かすだけ。1つのアイデアを育てると「物語のあるソロ」になります。'},
+ {g:'make',n:'始まりを8分ずつずらす',src:'アドリブ基礎：リズミック・ディスプレイスメント',cd:'Cm7（ドリアン）',room:'A',prog:'modal',key:0,ci:0,
+  ns:[['G3',4,1],['B♭3',1,1],['C4',3,2],[null,0,4],[null,0,1],['G3',4,1],['B♭3',1,1],['C4',3,2],[null,0,3],[null,0,2],['G3',4,1],['B♭3',1,1],['C4',3,2],[null,0,2],[null,0,3],['G3',4,1],['B♭3',1,1],['C4',3,3]],
+  tip:'同じ3音（G・B♭・C）を、1拍目→1拍目の裏→2拍目→2拍目の裏と、8分音符ずつ遅らせて始めます。音は同じでも、聞こえ方が毎回変わります。'},
+ {g:'make',n:'8分音符をつなげる（ドゥードゥル）',src:'トロンボーン奏法：ドゥードゥルタンギング',cd:'Cm7 | F7 | B♭M7',room:'A',prog:'251',key:10,ci:0,
+  ns:[['C4',3,1],['D4',1,1],['E♭4',3,1],['D4',1,1],['C4',3,1],['B♭3',1,1],['A3',2,1],['G3',4,1],['F3',1,1],['A3',2,1],['C4',3,1],['E♭4',3,1],['D4',1,1],['C4',3,1],['A3',2,1],['C4',3,1],['D4',1,6],[null,0,2]],
+  tip:'8分音符を切らずにつなげるライン。「ダ・ドゥル・ダ・ドゥル」とやわらかく舌をつき、息は止めません。スライドは素早く。最初はテンポ80くらいから。'},
+ {g:'tbn',n:'スクープとフォール（ブルース）',src:'トロンボーン奏法：スクープ（下からすくう）・フォール（音の終わりを落とす）',cd:'F7（Fブルース）',room:'A',prog:'one7',key:5,ci:0,
+  ns:[[null,0,1],['C4',3,2,'scoop'],['A3',2,1],['C4',3,2],[null,0,2],['E♭4',3,1],['C4',3,1],['F4',1,4,'fall'],[null,0,2]],
+  tip:'スクープはスライドを4あたりから3へすべらせて音に入ります。最後のFは1ポジションで吹いてから、スライドを外へ素早く出して音を落とします（フォール）。'},
+ {g:'tbn',n:'ドゥイットで決める',src:'トロンボーン奏法：ドゥイット（音の終わりをすくい上げる）',cd:'Cm7 | F7 | B♭M7',room:'A',prog:'251',key:10,ci:0,
+  ns:[['G3',4,1],['B♭3',1,1],['C4',3,1],['E♭4',3,3,'scoop'],[null,0,2],['C4',3,1],['A3',2,1],['F3',1,1],['A3',2,1],['C4',3,2],['E♭4',3,2],[null,0,1],['D4',1,2,'doit'],[null,0,5]],
+  tip:'最後のDは短く吹いて、スライドを内側へ動かしながら唇で音を上へすくい上げます（ドゥイット）。ビッグバンドでよく使う「決め」の形です。'},
+ {g:'tbn',n:'スライドを一方向に（オルタネート）',src:'トロンボーン奏法：オルタネートポジション',cd:'F7 → B♭M7',room:'all',prog:'251',key:10,ci:1,
+  ns:[['F4',1,1],['E♭4',3,1],['D4',4,1],['C4',6,1],['A3',6,2],['C4',6,1],['E♭4',3,1],['D4',4,6],[null,0,2]],
+  tip:'ふつうのポジション（1・3・1・3・2）だとスライドが行ったり来たり。Dを4、CとAを6で取ると、外へ一方向に動くだけで吹けます。オルタネートの音は細くなりやすいので、チューナーで音程と音色をそろえましょう。'},
 ];
+const PH_GROUP={basic:'基本（ボックス）',minor:'マイナー変換（パット・マルティーノ）',make:'フレーズの作り方',tbn:'トロンボーンらしい表現'};
 const rowOf=(m,p)=>OPEN.find(o=>o.m-(p-1)===m);
 let bHit=null,bNow=-1,bPhrase=null; // bPhrase={title,src,tip,b0,bars,ev:[{s,d,m,p,name}]}（sは小節b0からの8分音符の位置）
 function keyInfo(c){
@@ -1381,8 +1419,16 @@ function keyInfo(c){
   const minor=S.prog==='modal'||S.prog==='251m'||(S.prog==='custom'&&S.custom&&S.custom.mode==='m');
   return {tonic,minor};
 }
+// マイナー変換（パット・マルティーノ）：コードを「考えるマイナー」に置き換える
+function convMinor(c){const r={maj7:-3,'7':7,m7:0,m7b5:3,'7b9':1,m6:0,dim7:0}[c.q]||0;
+  const why={maj7:'M7 → 平行マイナー（短3度下）','7':'7 → 完全5度上のマイナー（そのコードのii）',m7:'m7 → そのまま','m7b5':'m7♭5 → 短3度上のマイナー','7b9':'7♭9（オルタード）→ 半音上のマイナー（メロディックマイナー）',m6:'マイナー → そのまま',dim7:'dim7 → そのまま'}[c.q]||'';
+  return {pc:md(c.pc+r),mm:c.q==='7b9',why}}
+const convName=c=>{const v=convMinor(c);return nm(v.pc,md(v.pc+3))+'マイナー'};
 function shapeOf(c){ // pc -> {cls,label,ct}
   const res={};if(!c)return res;
+  if(S.bShape==='minor'){const v=convMinor(c),iv=v.mm?[0,3,7,11]:[0,3,7,10],lb=v.mm?['R','♭3','5','7']:['R','♭3','5','♭7'];
+    iv.forEach((x,i)=>{const pc=md(v.pc+x);res[pc]={cls:x===0?'r-root':x===3||x===10||x===11?'r-guide':'r-tone',label:'m'+lb[i],ct:Q[c.q].tones.some(t=>md(c.pc+t)===pc),mark:true}});
+    return res}
   if(S.bShape==='tones'||S.bShape==='scale'){
     for(let pc=0;pc<12;pc++){const r=roleOf(c,pc);if(r==='out'||(S.bShape==='tones'&&r==='scale'))continue;res[pc]={cls:'r-'+r,label:ivLabel(c.q,md(pc-c.pc)),ct:r!=='scale'}}
   }else{
@@ -1419,7 +1465,9 @@ function renderBStaff(){
   if(!bPhrase||!VF){el.hidden=true;return}
   try{
     const cs=getComputedStyle(document.documentElement),ink=cs.getPropertyValue('--ink').trim()||'#000',hot=cs.getPropertyValue('--hit').trim()||'#26f',mut=cs.getPropertyValue('--muted').trim()||'#666';
-    const W=Math.max(280,el.clientWidth||600),per=W<560?2:4,s=Math.min(1.3,Math.max(.9,W/(per*190))),bars=bPhrase.bars,lines=Math.ceil(bars/per);
+    const bars=bPhrase.bars,W=Math.max(280,el.clientWidth||600);
+    // 3小節以内（ii–V–I など）は全体を1段で見せる。それ以外はスマホ2小節・タブレット4小節で折り返す
+    const per=bars<=3?bars:W<560?2:4,s=Math.min(1.3,Math.max(bars<=3?.62:.9,W/(per*(bars<=3?165:190)))),lines=Math.ceil(bars/per);
     const lineH=150,H=Math.round(lineH*lines*s+8);
     el.innerHTML='';const r=new VF.Renderer(el,VF.Renderer.Backends.SVG);r.resize(W,H);const cx=r.getContext();cx.scale(s,s);cx.setFillStyle(ink);cx.setStrokeStyle(ink);
     const lw=W/s-6;
@@ -1433,18 +1481,24 @@ function renderBStaff(){
       st.setStyle({fillStyle:ink,strokeStyle:ink});st.setContext(cx).draw();
       // コード名
       const pb=(bPhrase.b0+bi)*4;let lastC=null;
-      for(let bt=0;bt<4;bt++){const c=chordAtBeat(pb+bt);if(c!==lastC){cx.save();cx.setFont('sans-serif',12,'bold');cx.setFillStyle(mut);cx.fillText(cfull(c),st.getNoteStartX()+bt*(st.getNoteEndX()-st.getNoteStartX())/4,li*lineH+16);cx.restore();lastC=c}}
+      // コード名（各小節の頭と、コードが変わる拍に付記）
+      for(let bt=0;bt<4;bt++){const c=chordAtBeat(pb+bt);if(c!==lastC){const x0=bt===0?st.getX()+(first?6:8):st.getNoteStartX()+bt*(st.getNoteEndX()-st.getNoteStartX())/4;
+        cx.save();cx.setFont('sans-serif',16,'bold');cx.setFillStyle(ink);cx.fillText(cfull(c),x0,li*lineH+24);cx.restore();lastC=c}}
       // 空きを休符で埋める
       const items=per_bar[bi].slice().sort((a,b)=>a.start-b.start);const full=[];let pos=0;
       for(const it of items){if(it.start>pos)full.push({start:pos,len:it.start-pos,rest:true});full.push(it);pos=it.start+it.len}
       if(pos<8)full.push({start:pos,len:8-pos,rest:true});
       const notes=[],accNow={};
       for(const it of full){let prev=it.tieIn?prevNote:null;
-        for(const [s0,d] of pieces({start:it.start,len:it.len,rest:it.rest})){let n;
+        const pcs=pieces({start:it.start,len:it.len,rest:it.rest}),lastItem=!it.rest&&bi*8+it.start+it.len===it.e.s+it.e.d;
+        for(const [pi,[s0,d]] of pcs.entries()){let n;
           if(it.rest)n=new VF.StaveNote({clef:'bass',keys:['d/3'],duration:DUR[d]+'r'});
           else{const v=vfKey(it.e.name);n=new VF.StaveNote({clef:'bass',keys:[v.k],duration:DUR[d],auto_stem:true});
             if(!prev||prev.__bar!==bi){const want=v.acc||'n',cur=accNow[v.L]||'n';if(want!==cur||(v.acc&&!(v.L in accNow))){n.addModifier(new VF.Accidental(want),0);accNow[v.L]=want}}
             if(prev)ties.push(new VF.StaveTie({first_note:prev,last_note:n,first_indices:[0],last_indices:[0]}));
+            const orn=it.e.orn;
+            if(orn==='scoop'&&!it.tieIn&&pi===0)n.addModifier(new VF.Ornament('scoop'),0);
+            if((orn==='fall'||orn==='doit')&&lastItem&&pi===pcs.length-1)n.addModifier(new VF.Ornament(orn==='fall'?'fallLong':'doitLong'),0);
             n.__bar=bi;prev=n;prevNote=n}
           if(d===3||d===6)VF.Dot.buildAndAttach([n],{all:true});
           const col2=(!it.rest&&it.ei===bNow)?hot:ink;n.setStyle({fillStyle:col2,strokeStyle:col2});
@@ -1461,7 +1515,7 @@ function renderBStaff(){
 window.addEventListener('resize',()=>{if(S.view==='box')renderBStaff()});
 // ---- フレーズを作る ----
 function presetPhrase(i){const f=PHRASES[i];let s=0;const ev=[];
-  for(const [nmS,p,d] of f.ns){ev.push(nmS?{s,d,m:midiOf(nmS),p,name:nmS}:{s,d,m:null});s+=d}
+  for(const [nmS,p,d,orn] of f.ns){ev.push(nmS?{s,d,m:midiOf(nmS),p,name:nmS,orn}:{s,d,m:null});s+=d}
   return {title:`${i+1}. ${f.n}`,src:f.src,tip:f.tip,b0:chordStart[Math.min(f.ci,chords.length-1)]>>2,bars:Math.ceil(s/8),ev};
 }
 const CELLS=['x-x-x-x-','x--x..x-','.xx-x-..','x-.x.x-.','xxxx-.x.','..x-x-x-','x--x....','.x.xx-..','x-x--xx-','.xxx-.x.','x-xx-.x.','..xx-x-.'];
@@ -1469,7 +1523,7 @@ const ENDS=['x-x-----','x-------','.xx-----','x--x----'];
 function genPhrase(){
   const nb=Math.min(Math.ceil(total/4),12);let b0=0;
   if(S.prog==='cycle'){b0=chordStart[Math.floor(cur/3)*3]>>2}
-  const bars=S.prog==='cycle'?4:nb;
+  const bars=(S.prog==='cycle'||S.prog==='251'||S.prog==='251m')?3:nb; // ii–V–I は3小節（ii・V・I）
   const ev=[];let prev=null,dir=Math.random()<.5?1:-1;
   const rnd=a=>a[Math.floor(Math.random()*a.length)];
   for(let bi=0;bi<bars;bi++){
@@ -1487,7 +1541,7 @@ function genPhrase(){
       if(Math.random()<.18)dir=-dir;
       ev.push({s:bi*8+i,d:l,m:pick.m,p:pick.p,name:mName(pick.m,c)});prev=pick}
   }
-  return {title:'ボックスから作ったフレーズ',src:`${ROOM_NAME[S.bRoom]}・${{tones:'コードトーン',scale:'コードのスケール',penta:'キーのペンタ',blues:'キーのブルース'}[S.bShape]}`,tip:'強拍（1拍目・3拍目）と長い音はコードトーン、その間は部屋の中の隣の音へ進みます。気に入らなければもう一度「作る」を押してください。',b0,bars,ev};
+  return {title:'ボックスから作ったフレーズ',src:`${ROOM_NAME[S.bRoom]}・${{tones:'コードトーン',scale:'コードのスケール',minor:'マイナー変換',penta:'キーのペンタ',blues:'キーのブルース'}[S.bShape]}`,tip:'強拍（1拍目・3拍目）と長い音はコードトーン、その間は部屋の中の隣の音へ進みます。気に入らなければもう一度「作る」を押してください。',b0,bars,ev};
 }
 function setPhrase(ph){bPhrase=ph;bNow=-1;bHit=null;renderBox();renderBStaff()}
 function renderPhraseInfo(){
@@ -1516,7 +1570,9 @@ function renderBox(){
   $('bBoard').innerHTML=h+'</tbody>';
   $('bBoard').querySelectorAll('.cell:not(.oor)').forEach(td=>{const go=()=>{bHit={m:+td.dataset.m,p:+td.dataset.p};tone(bHit.m);renderBox()};td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
   const key=keyInfo(c),kn=nm(key.tonic,key.tonic)+(key.minor?'マイナー':'');
-  $('bLegend').innerHTML=S.bShape==='tones'||S.bShape==='scale'
+  $('bLegend').innerHTML=S.bShape==='minor'
+    ?`<span><b>${esc(cfull(c))} → ${esc(convName(c))}</b>（${esc(convMinor(c).why)}）</span><span><i class="r-root"></i>変換先マイナーのルート</span><span><i class="r-guide"></i>♭3・♭7</span><span><i class="r-tone"></i>5度</span><span><i style="box-shadow:inset 0 0 0 3px var(--tone)"></i>いま鳴っているコードの音</span>`
+    :S.bShape==='tones'||S.bShape==='scale'
     ?`<span><i class="r-root"></i>ルート</span><span><i class="r-guide"></i>3度・7度</span><span><i class="r-tone"></i>その他のコードトーン</span>${S.bShape==='scale'?'<span><i class="r-scale"></i>スケール音</span>':''}<span>数字はオクターブ・度数</span>`
     :`<span><i class="r-root"></i>キー（${esc(kn)}）の主音</span><span><i class="r-scale"></i>${S.bShape==='blues'?'ブルース':'ペンタトニック'}の音</span><span><i style="box-shadow:inset 0 0 0 3px var(--tone)"></i>いま鳴っているコードの音</span>`;
   const path=pathOf(c);
@@ -1524,18 +1580,19 @@ function renderBox(){
   $('bPath').querySelectorAll('.pn').forEach(b=>b.onclick=()=>{bHit={m:+b.dataset.m,p:+b.dataset.p};tone(bHit.m);renderBox()});
   const outs=path.filter(x=>x.out).length;
   $('bPathNote').textContent=outs?`点線の${outs}音はこの部屋の外（数字はその音のポジション）`:'';
-  if(!phTimer&&!playing)$('bTip').innerHTML=`${esc(ROOM_NAME[S.bRoom])}で、${S.bShape==='tones'?'<strong>コードトーン</strong>':S.bShape==='scale'?'<strong>コードのスケール</strong>':`<strong>${esc(kn)}の${S.bShape==='blues'?'ブルース':'ペンタ'}</strong>`}だけを使って吹いてみよう。部屋の外（うすい音）には出ないのがルールです。`;
+  if(!phTimer&&!playing)$('bTip').innerHTML=`${esc(ROOM_NAME[S.bRoom])}で、${S.bShape==='tones'?'<strong>コードトーン</strong>':S.bShape==='minor'?`<strong>${esc(convName(c))}のm7の4音</strong>（マイナー変換）`:S.bShape==='scale'?'<strong>コードのスケール</strong>':`<strong>${esc(kn)}の${S.bShape==='blues'?'ブルース':'ペンタ'}</strong>`}だけを使って吹いてみよう。部屋の外（うすい音）には出ないのがルールです。`;
   renderPhraseInfo();renderPhrases();
 }
 function renderPhrases(){
   const sel=$('bPhSel');
-  sel.innerHTML=`<option value="-1">ボックスから作ったフレーズ（自動）</option>`+PHRASES.map((f,i)=>`<option value="${i}">レベル${i+1}：${esc(f.n)}（${esc(f.cd)}・部屋${f.room}）</option>`).join('');
+  const rn=r=>r==='all'?'全部':'部屋'+r;
+  sel.innerHTML=`<option value="-1">ボックスから作ったフレーズ（自動）</option>`+Object.keys(PH_GROUP).map(g=>`<optgroup label="${esc(PH_GROUP[g])}">`+PHRASES.map((f,i)=>(f.g||'basic')!==g?'':`<option value="${i}">${g==='basic'?'レベル':''}${i+1}：${esc(f.n)}（${esc(f.cd)}・${rn(f.room)}）</option>`).join('')+'</optgroup>').join('');
   sel.value=String(S.bPh>=0&&PHRASES[S.bPh]?S.bPh:-1);
   sel.onchange=()=>{const i=+sel.value;if(i>=0)selectPhrase(i);else $('bGen').click()};
 }
 function selectPhrase(i){
   phStop();if(playing)stop();S.bPh=i;const f=PHRASES[i];
-  S.bRoom=f.room;S.prog=f.prog;S.key=f.key;$('prog').value=S.prog;$('key').value=S.key;save();
+  S.bRoom=f.room;if(f.shape)S.bShape=f.shape;else if(S.bShape==='minor')S.bShape='tones';S.prog=f.prog;S.key=f.key;$('prog').value=S.prog;$('key').value=S.key;save();
   build();renderStrip();cur=Math.min(f.ci,chords.length-1);renderChord();setPhrase(presetPhrase(i));
 }
 $('bGen').onclick=()=>{phStop();const was=playing;if(was)stop();S.bPh=-1;save();if(!was)cur=S.prog==='cycle'?cur:0;setPhrase(genPhrase());if(!was)renderChord()};
@@ -1548,7 +1605,7 @@ function boxSchedule(b,pb,t,spb){
   if(pb%4===0||pb===bPhrase.b0*4)uiQ.push({t,bturn:call?(S.bMode==='along'?'along':'call'):'resp'});
   if(!call)return;
   bPhrase.ev.forEach((e,ei)=>{if(e.m==null)return;for(const h of [0,1])if(e.s===rel0+h){const ts=t+(h?dsw:0);
-    horn(e.m,ts,(slotT(e.s+e.d)-slotT(e.s))*.95,demoGain);uiQ.push({t:ts,bnote:ei})}});
+    horn(e.m,ts,(slotT(e.s+e.d)-slotT(e.s))*.95,demoGain,e.orn);uiQ.push({t:ts,bnote:ei})}});
 }
 function boxUi(e){
   if(e.bturn){$('bTip').innerHTML={call:'<strong>お手本</strong>：楽譜とポジションを目で追おう',resp:'<strong>あなたの番</strong>：同じフレーズを吹いてみよう（変えてもOK）',along:'<strong>いっしょに</strong>吹こう'}[e.bturn];if(e.bturn==='resp'){bNow=-1;bHit=null;renderBStaff();renderBox()}}
@@ -1566,7 +1623,7 @@ function phStart(){
   let t0=ctx.currentTime+.15;
   for(let b=0;b<4;b++){click(t0+b*spb,b===0);const k=4-b;ui(t0+b*spb,()=>{$('bTip').innerHTML=`<span class="countin">カウント ${k}</span>`})}
   t0+=4*spb;ui(t0,()=>{$('bTip').innerHTML='<strong>お手本</strong>：楽譜とポジションを目で追おう'});
-  f.ev.forEach((e,ei)=>{if(e.m==null)return;const t=t0+slotT(e.s);horn(e.m,t,(slotT(e.s+e.d)-slotT(e.s))*.95,demoGain);
+  f.ev.forEach((e,ei)=>{if(e.m==null)return;const t=t0+slotT(e.s);horn(e.m,t,(slotT(e.s+e.d)-slotT(e.s))*.95,demoGain,e.orn);
     ui(t,()=>{bNow=ei;bHit={m:e.m,p:e.p};const pb=f.b0*4+(e.s>>1),ci=beatChord[pb%total];if(ci!==cur){cur=ci;renderChord()}renderBStaff();renderBox()})});
   const end=t0+f.bars*4*spb;
   phTimer=setTimeout(()=>{phTimer=null;phUi=[];bNow=-1;bHit=null;renderBStaff();renderBox()},Math.max(0,(end-ctx.currentTime)*1000+150));
