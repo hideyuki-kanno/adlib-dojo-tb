@@ -758,17 +758,20 @@ $('vol').oninput=()=>{S.vol=+$('vol').value;save();if(master)master.gain.value=S
 function swingLabel(v){const r=v/(100-v);
   const name=v<=52?'イーブン':v<62?'軽いハネ':v<=69?'3連':v<=74?'3連より後ろ':'付点8分寄り';
   return `${v}%・${r.toFixed(1)}:1（${name}）`}
-function setSwing(v){S.swing=Math.max(50,Math.min(80,Math.round(+v||67)));$('swing').value=S.swing;$('swingOut').textContent=swingLabel(S.swing);
-  document.querySelectorAll('[data-sw]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.sw===S.swing));save();if(!S.demoSwing)setDemoSwing(0)}
+// user=true：画面で裏拍の位置を動かしたとき。お手本も「伴奏と同じ」に戻して一緒に変える
+function setSwing(v,user){S.swing=Math.max(50,Math.min(80,Math.round(+v||67)));$('swing').value=S.swing;$('swingOut').textContent=swingLabel(S.swing);
+  document.querySelectorAll('[data-sw]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.sw===S.swing));save();if(user||!S.demoSwing)setDemoSwing(0)}
 // お手本（トロンボーン）の裏拍：0＝伴奏と同じ、50〜80＝お手本だけ別の位置
 const demoSw=()=>S.demoSwing||S.swing||67;
 function setDemoSwing(v){v=Math.round(+v||0);S.demoSwing=v?Math.max(50,Math.min(80,v)):0;const e=demoSw();$('demoSwing').value=e;
   $('demoSwingOut').textContent=(S.demoSwing?'':'伴奏と同じ・')+swingLabel(e);
-  document.querySelectorAll('[data-dsw]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.dsw===S.demoSwing));save()}
+  document.querySelectorAll('[data-dsw]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.dsw===S.demoSwing));save();
+  // リズムのマス目も裏拍の位置に合わせて幅を変える（表拍のマスが長く、裏拍のマスが短く）
+  $('rgrid').style.gridTemplateColumns=`repeat(4,minmax(0,${e}fr) minmax(0,${100-e}fr))`}
 $('demoSwing').oninput=()=>setDemoSwing($('demoSwing').value);
 document.querySelectorAll('[data-dsw]').forEach(b=>b.onclick=()=>setDemoSwing(b.dataset.dsw));
-$('swing').oninput=()=>setSwing($('swing').value);
-document.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>setSwing(b.dataset.sw));
+$('swing').oninput=()=>setSwing($('swing').value,true);
+document.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>setSwing(b.dataset.sw,true));
 setSwing(S.swing);setDemoSwing(S.demoSwing);
 segInit('sndMode','sound');document.querySelectorAll('#sndMode .chip').forEach(b=>b.addEventListener('click',()=>{if(S.sound==='real'&&ctx)loadSamples();showSndState()}));
 $('demoVol').oninput=()=>{S.demoVol=+$('demoVol').value;save();if(demoGain)demoGain.gain.value=S.demoVol/100*.9};
