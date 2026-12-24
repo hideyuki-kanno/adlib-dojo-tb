@@ -219,6 +219,7 @@ table.an{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}
 .patterns li{margin-left:1.2em}
 .explain{white-space:pre-wrap;font-size:14px;line-height:1.7;background:var(--sunk);border-radius:10px;padding:12px}
 footer{font-size:12px;color:var(--muted)}
+.verline{margin:0 0 6px}
 
 /* ===== 80年代ジャズ・レコードジャケット風の見た目（色・書体・装飾のみ） ===== */
 :root{ --jacket:#1d1915; --on-jacket:#f3ead6; --jacket-muted:#b9a98a; --jacket-line:#4a3f31; --jacket-accent:#e8b53e;
@@ -234,6 +235,7 @@ body{background-color:var(--bg);background-image:var(--grain)}
 .brand{gap:12px}
 .brand svg{color:var(--jacket-accent)}
 .brand h1{font-family:var(--f-logo);font-weight:400;font-size:25px;letter-spacing:.04em;line-height:1.15}
+.brand .ver{display:inline-block;margin-left:8px;font-family:var(--f-mono);font-size:12px;font-weight:400;letter-spacing:0;color:var(--jacket-muted);white-space:nowrap;vertical-align:middle}
 .brand small{color:var(--jacket-muted);font-size:12px;margin-top:2px}
 .brand small .en{display:block;font-family:var(--f-serif);font-style:italic;font-size:15px;color:var(--jacket-accent);letter-spacing:.01em;line-height:1.2}
 .tabs{background:transparent;border:1px solid var(--jacket-line);border-radius:4px;padding:3px;gap:3px}
@@ -332,7 +334,7 @@ footer{font-family:var(--f-body);letter-spacing:.04em;border-top:1px solid var(-
   <header class="top">
     <div class="brand">
       <svg viewBox="0 0 88 44" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M4 14h56M4 30h56M60 14v16M70 22h14M76 10l8 12-8 12"/></svg>
-      <h1>アドリブ道場<small><span class="en">Trombone Ad-lib Sessions</span>トロンボーンのための即興練習</small></h1>
+      <h1>アドリブ道場<span class="ver" data-app-version></span><small><span class="en">Trombone Ad-lib Sessions</span>トロンボーンのための即興練習</small></h1>
     </div>
     <nav class="tabs" role="tablist" aria-label="練習メニュー">
       <button class="tab" role="tab" id="tab-practice" data-v="practice">伴奏で練習</button>
@@ -563,12 +565,18 @@ footer{font-family:var(--f-body);letter-spacing:.04em;border-top:1px solid var(-
     </div>
   </main>
 
-  <footer>伴奏を鳴らしながらマイクを使うときは、イヤホンで伴奏を聴くと判定が正確になります。音名は実音です（B♭管のトロンボーンは移調なしで読めます）。<br><small>伴奏の生音: Virtuosity Drums (Versilian Studios, CC0) / Meatbass (Karoryfer Samples, CC0) / Salamander Grand Piano V3 (Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>)。お手本のトロンボーン: GeneralUser GS (S. Christian Collins, <a href="https://www.schristiancollins.com/generaluser" target="_blank" rel="noopener">GeneralUser GS License v2.0</a>)。詳しくは <a href="sounds/CREDITS.md" target="_blank" rel="noopener">CREDITS</a>。</small></footer>
+  <footer><p class="verline">バージョン <b data-app-version></b>（<span data-app-date></span>）・<a href="https://github.com/hideyuki-kanno/adlib-dojo-tb/blob/main/CHANGELOG.md" target="_blank" rel="noopener">更新履歴</a></p>伴奏を鳴らしながらマイクを使うときは、イヤホンで伴奏を聴くと判定が正確になります。音名は実音です（B♭管のトロンボーンは移調なしで読めます）。<br><small>伴奏の生音: Virtuosity Drums (Versilian Studios, CC0) / Meatbass (Karoryfer Samples, CC0) / Salamander Grand Piano V3 (Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>)。お手本のトロンボーン: GeneralUser GS (S. Christian Collins, <a href="https://www.schristiancollins.com/generaluser" target="_blank" rel="noopener">GeneralUser GS License v2.0</a>)。詳しくは <a href="sounds/CREDITS.md" target="_blank" rel="noopener">CREDITS</a>。</small></footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.3/build/cjs/vexflow.js"></script>
 <script>
 (()=>{
+// ================= バージョン =================
+// アプリを変更したら、ここと CHANGELOG.md の見出しを一緒に上げる（決め方は README.md）
+const APP_VERSION='2.15', APP_DATE='2026-12-24';
+document.querySelectorAll('[data-app-version]').forEach(e=>{e.textContent='v'+APP_VERSION;});
+document.querySelectorAll('[data-app-date]').forEach(e=>{e.textContent=APP_DATE;});
+
 // ================= 音楽の基礎データ =================
 const FLAT=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 const SHARP=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
